@@ -18,6 +18,19 @@ class Database:
     async def init_tables(self):
         """Инициализация таблиц"""
         async with self.pool.acquire() as conn:
+            # Таблица ролей
+            await conn.execute('''
+                CREATE TABLE IF NOT EXISTS roles (
+                    id SERIAL PRIMARY KEY,
+                    name VARCHAR(100) NOT NULL UNIQUE,
+                    description TEXT,
+                    permissions JSONB NOT NULL DEFAULT '[]',
+                    is_default BOOLEAN DEFAULT FALSE,
+                    created_at TIMESTAMPTZ DEFAULT NOW(),
+                    updated_at TIMESTAMPTZ DEFAULT NOW()
+                )
+            ''')
+            
             # Таблица администраторов
             await conn.execute('''
                 CREATE TABLE IF NOT EXISTS admin_users (
@@ -103,19 +116,7 @@ class Database:
                 )
             ''')
             
-            # Таблица ролей
-            await conn.execute('''
-                CREATE TABLE IF NOT EXISTS roles (
-                    id SERIAL PRIMARY KEY,
-                    name VARCHAR(100) NOT NULL UNIQUE,
-                    description TEXT,
-                    permissions JSONB NOT NULL DEFAULT '[]',
-                    is_default BOOLEAN DEFAULT FALSE,
-                    created_at TIMESTAMPTZ DEFAULT NOW(),
-                    updated_at TIMESTAMPTZ DEFAULT NOW()
-                )
-            ''')
-            
+
 
             
 
