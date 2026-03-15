@@ -1,0 +1,788 @@
+{% extends "base.html" %}
+
+{% block page_title %}Адреса клиентов{% endblock %}
+
+{% block content %}
+<div x-data="addresses" class="space-y-4 lg:space-y-6">
+    <!-- Header -->
+    <div class="glass-effect rounded-2xl p-4 lg:p-6">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-3 lg:space-y-0">
+            <h3 class="text-lg lg:text-xl font-semibold">Адреса клиентов</h3>
+            <div class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3 w-full lg:w-auto mt-3 lg:mt-0">
+                <button @click="openExportModal()" 
+                        class="btn-primary px-4 py-3 rounded-2xl font-medium text-sm lg:text-base flex items-center justify-center transition-all duration-200"
+                        :class="{'opacity-50 cursor-not-allowed': selectedUserIds.length === 0}"
+                        :disabled="selectedUserIds.length === 0"
+                        data-touch-target>
+                    <i class="fas fa-file-excel mr-2"></i>Выгрузить в XLSX
+                    <span x-show="selectedUserIds.length > 0" class="ml-2 bg-white/20 px-2 py-0.5 rounded-full text-xs" x-text="selectedUserIds.length"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search and Filters -->
+    <div class="glass-effect rounded-2xl p-4 lg:p-6">
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-3 lg:gap-4">
+            <div>
+                <label class="block text-sm font-medium text-gray-400 mb-2">Поиск по имени</label>
+                <input type="text" x-model="searchName" placeholder="Введите имя..."
+                       class="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
+                       data-touch-target>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-400 mb-2">Поиск по username</label>
+                <input type="text" x-model="searchUsername" placeholder="Введите username..."
+                       class="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
+                       data-touch-target>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-400 mb-2">Город</label>
+                <select x-model="selectedCity" 
+                        class="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
+                        data-touch-target>
+                    <option value="">Все города</option>
+                    <template x-for="city in cities" :key="city">
+                        <option x-text="city" :value="city"></option>
+                    </template>
+                </select>
+            </div>
+            <div>
+                <label class="block text-sm font-medium text-gray-400 mb-2">Сортировка</label>
+                <select x-model="sortBy" 
+                        class="w-full bg-white/5 border border-white/10 rounded-2xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50"
+                        data-touch-target>
+                    <option value="username">По username (A-Z)</option>
+                    <option value="full_name">По имени (A-Z)</option>
+                    <option value="city">По городу</option>
+                    <option value="updated_at">По дате обновления</option>
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <!-- Addresses List -->
+    <div class="glass-effect rounded-2xl p-4 lg:p-6">
+        <!-- Mobile Card View -->
+        <div class="lg:hidden space-y-3">
+            <template x-if="loading">
+                <div class="text-center py-8">
+                    <i class="fas fa-spinner fa-spin text-2xl text-gray-400 mb-2"></i>
+                    <p class="text-gray-400">Загрузка адресов...</p>
+                </div>
+            </template>
+            
+            <template x-if="!loading && filteredAddresses.length === 0">
+                <div class="text-center py-8">
+                    <i class="fas fa-map-marker-alt text-2xl mb-2"></i>
+                    <p class="text-gray-400">Адреса не найдены</p>
+                </div>
+            </template>
+            
+            <template x-for="address in filteredAddresses" :key="address.user_id">
+                <div class="bg-white/5 rounded-2xl p-4 border border-white/10 hover:border-white/20 transition-all duration-200">
+                    <!-- Header -->
+                    <div class="flex items-center space-x-3 mb-3">
+                        <input type="checkbox" 
+                               class="w-5 h-5 rounded border-white/20 bg-white/5 text-blue-500 focus:ring-blue-500 focus:ring-offset-gray-900"
+                               x-model="selectedUserIds" 
+                               :value="address.user_id">
+                        <div class="w-10 h-10 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
+                            <i class="fas fa-user text-white text-sm"></i>
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <p class="font-medium truncate" x-text="address.full_name || 'Не указано'"></p>
+                            <p class="text-sm text-gray-400 truncate" x-text="address.username ? '@' + address.username : ''"></p>
+                        </div>
+                        <button @click="openPrintModal(address)" class="text-gray-400 hover:text-blue-400 p-2 transition-colors ml-auto flex-shrink-0" :title="'Распечатать этикетки'">
+                            <i class="fas fa-print"></i>
+                        </button>
+                    </div>
+                    
+                    <!-- Details -->
+                    <div class="space-y-2 text-sm">
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Телефон:</span>
+                            <span x-text="address.phone || 'Не указан'" class="truncate max-w-[120px]"></span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Город:</span>
+                            <span class="font-medium" x-text="address.city || 'Не указан'"></span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Адрес:</span>
+                            <span class="text-gray-400 text-xs truncate max-w-[120px]" x-text="address.address || 'Не указан'"></span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Индекс:</span>
+                            <span class="text-gray-400 text-xs" x-text="address.postcode || 'Не указан'"></span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-400">Обновлен:</span>
+                            <span class="text-gray-400 text-xs" x-text="formatDate(address.updated_at)"></span>
+                        </div>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- Desktop Table View -->
+        <div class="hidden lg:block">
+            <div class="overflow-x-auto">
+                <table class="w-full">
+                    <thead>
+                        <tr class="border-b border-white/10">
+                            <th class="py-4 px-4 w-12">
+                                <input type="checkbox" 
+                                       class="w-5 h-5 rounded border-white/20 bg-white/5 text-blue-500 focus:ring-blue-500 focus:ring-offset-gray-900"
+                                       @change="toggleSelectAll"
+                                       :checked="selectedUserIds.length === filteredAddresses.length && filteredAddresses.length > 0">
+                            </th>
+                            <th class="text-left py-4 px-4 text-gray-400 font-medium">Клиент</th>
+                            <th class="text-left py-4 px-4 text-gray-400 font-medium">Контакт</th>
+                            <th class="text-left py-4 px-4 text-gray-400 font-medium">Адрес</th>
+                            <th class="text-left py-4 px-4 text-gray-400 font-medium text-right">Действия</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-if="loading">
+                            <tr>
+                                <td colspan="4" class="py-8 text-center text-gray-400">
+                                    <i class="fas fa-spinner fa-spin text-2xl mb-2"></i>
+                                    <p>Загрузка адресов...</p>
+                                </td>
+                            </tr>
+                        </template>
+                        <template x-if="!loading && filteredAddresses.length === 0">
+                            <tr>
+                                <td colspan="4" class="py-8 text-center text-gray-400">
+                                    <i class="fas fa-map-marker-alt text-2xl mb-2"></i>
+                                    <p>Адреса не найдены</p>
+                                </td>
+                            </tr>
+                        </template>
+                        <template x-for="address in filteredAddresses" :key="address.user_id">
+                            <tr class="border-b border-white/5 hover:bg-white/5 transition-colors duration-200" :class="{'bg-blue-500/10': selectedUserIds.includes(address.user_id.toString()) || selectedUserIds.includes(address.user_id)}">
+                                <td class="py-4 px-4">
+                                    <input type="checkbox" 
+                                           class="w-5 h-5 rounded border-white/20 bg-white/5 text-blue-500 focus:ring-blue-500 focus:ring-offset-gray-900"
+                                           x-model="selectedUserIds" 
+                                           :value="address.user_id">
+                                </td>
+                                <td class="py-4 px-4">
+                                    <div class="flex items-center space-x-3">
+                                        <div class="w-10 h-10 bg-gradient-to-r from-blue-500 to-purple-600 rounded-full flex items-center justify-center">
+                                            <i class="fas fa-user text-white text-sm"></i>
+                                        </div>
+                                        <div>
+                                            <p class="font-medium" x-text="address.full_name || 'Не указано'"></p>
+                                            <p class="text-sm text-gray-400" x-text="'@' + address.username"></p>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="py-4 px-4">
+                                    <div class="space-y-1">
+                                        <p class="text-sm" x-text="address.phone || 'Не указан'"></p>
+                                        <p class="text-xs text-gray-400">Telegram ID: <span x-text="address.user_id"></span></p>
+                                    </div>
+                                </td>
+                                <td class="py-4 px-4">
+                                    <div class="space-y-1">
+                                        <p class="text-sm font-medium" x-text="address.city || 'Город не указан'"></p>
+                                        <p class="text-sm text-gray-400" x-text="address.address || 'Адрес не указан'"></p>
+                                        <p class="text-xs text-gray-400" x-text="address.postcode || 'Индекс не указан'"></p>
+                                    </div>
+                                </td>
+                                <td class="py-4 px-4 text-right">
+                                    <div class="flex items-center justify-end space-x-2">
+                                        <button @click="openPrintModal(address)" class="text-gray-400 hover:text-blue-400 p-2 transition-colors" title="Распечатать почтовые этикетки">
+                                            <i class="fas fa-print"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        
+        <!-- Pagination -->
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between space-y-3 lg:space-y-0 mt-4 lg:mt-6" x-show="!loading && filteredAddresses.length > 0">
+            <div class="text-sm text-gray-400 text-center lg:text-left">
+                Показано <span x-text="filteredAddresses.length" class="font-semibold text-white"></span> из <span x-text="addresses.length" class="font-semibold text-white"></span> адресов
+            </div>
+            <div class="text-sm text-blue-400" x-show="selectedUserIds.length > 0">
+                Выбрано: <span x-text="selectedUserIds.length" class="font-semibold"></span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Export Modal -->
+    <div x-show="showExportModal" 
+         class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+         x-transition:enter="transition ease-out duration-300"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-200"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         style="display: none;">
+        
+        <div class="bg-gray-900 border border-white/10 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
+             @click.away="showExportModal = false"
+             x-transition:enter="transition ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-8 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100">
+            
+            <div class="p-6 border-b border-white/10 flex justify-between items-center bg-white/5">
+                <h3 class="text-xl font-semibold">Экспорт в XLSX (<span x-text="selectedUserIds.length"></span>)</h3>
+                <button @click="showExportModal = false" class="text-gray-400 hover:text-white transition-colors">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto flex-1 space-y-6">
+                <!-- Username format -->
+                <div class="space-y-3">
+                    <label class="block text-sm font-medium text-gray-300">Формат Username для выгрузки:</label>
+                    <div class="flex space-x-4">
+                        <label class="flex items-center space-x-2 cursor-pointer">
+                            <input type="radio" x-model="exportFormat" value="with_at" class="text-blue-500 bg-white/5 border-white/20 focus:ring-blue-500 focus:ring-offset-gray-900">
+                            <span>С символом @ (@username)</span>
+                        </label>
+                        <label class="flex items-center space-x-2 cursor-pointer">
+                            <input type="radio" x-model="exportFormat" value="without_at" class="text-blue-500 bg-white/5 border-white/20 focus:ring-blue-500 focus:ring-offset-gray-900">
+                            <span>Без @ (username)</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Global Shipping Type Tool -->
+                <div class="flex items-center p-4 bg-white/5 rounded-xl border border-white/10 justify-between">
+                    <div>
+                        <p class="text-sm font-medium">Тип отправления для всех</p>
+                        <p class="text-xs text-gray-400">Установить единый тип для всех выбранных</p>
+                    </div>
+                    <div class="flex space-x-2">
+                        <button @click="setAllShippingTypes('Посылка')" class="px-3 py-1.5 bg-blue-500 hover:bg-blue-600 rounded-lg text-xs font-medium transition-colors">Посылка</button>
+                        <button @click="setAllShippingTypes('Письмо')" class="px-3 py-1.5 bg-purple-500 hover:bg-purple-600 rounded-lg text-xs font-medium transition-colors">Письмо</button>
+                    </div>
+                </div>
+
+                <!-- Selected Users List -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-300 mb-3">Настройка по каждому клиенту:</label>
+                    <div class="space-y-2 border border-white/10 rounded-xl max-h-[40vh] overflow-y-auto p-2 bg-black/20">
+                        <template x-for="item in getSelectedExportData()" :key="item.user_id">
+                            <div class="flex items-center justify-between p-3 bg-white/5 rounded-lg">
+                                <div class="min-w-0 flex-1 pr-4">
+                                    <p class="font-medium truncate text-sm" x-text="item.full_name"></p>
+                                    <p class="text-xs text-gray-400 truncate" x-text="exportFormat === 'with_at' ? '@' + item.username : item.username"></p>
+                                </div>
+                                <select x-model="exportShippingTypes[item.user_id]" 
+                                        class="bg-gray-800 border border-white/20 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50">
+                                    <option value="Посылка">Посылка</option>
+                                    <option value="Письмо">Письмо</option>
+                                </select>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-6 border-t border-white/10 bg-white/5 flex justify-end space-x-3">
+                <button @click="showExportModal = false" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 transition-colors text-sm font-medium">Отмена</button>
+                <button @click="confirmExportXLSX()" 
+                        class="btn-primary px-5 py-2.5 rounded-xl flex items-center text-sm font-medium shadow-lg shadow-blue-500/30"
+                        :class="{'opacity-75 cursor-wait': isExporting}">
+                    <i class="fas" :class="isExporting ? 'fa-spinner fa-spin mr-2' : 'fa-download mr-2'"></i>
+                    <span x-text="isExporting ? 'Скачивание...' : 'Скачать XLSX'"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print Modal -->
+    <div x-show="showPrintModal" 
+         class="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+         x-transition:enter="transition ease-out duration-300"
+         x-transition:enter-start="opacity-0"
+         x-transition:enter-end="opacity-100"
+         x-transition:leave="transition ease-in duration-200"
+         x-transition:leave-start="opacity-100"
+         x-transition:leave-end="opacity-0"
+         style="display: none;">
+        
+        <div class="bg-gray-900 border border-white/10 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
+             @click.away="showPrintModal = false"
+             x-transition:enter="transition ease-out duration-300"
+             x-transition:enter-start="opacity-0 translate-y-8 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100">
+            
+            <div class="p-6 border-b border-white/10 flex justify-between items-center bg-white/5">
+                <h3 class="text-xl font-semibold">Печать почтовых этикеток</h3>
+                <button @click="showPrintModal = false" class="text-gray-400 hover:text-white transition-colors">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 overflow-y-auto flex-1 flex flex-col lg:flex-row gap-6">
+                <!-- Data Settings Panel -->
+                <div class="flex-1 space-y-6 lg:border-r lg:border-white/10 lg:pr-6">
+                    <!-- Sender Settings -->
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center">
+                            <h4 class="font-medium text-blue-400"><i class="fas fa-paper-plane mr-2"></i>От кого (Отправитель)</h4>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1">ФИО</label>
+                                <input type="text" x-model="sender.fullName" placeholder="Иванов Иван Иванович" class="w-full bg-black/20 border border-white/10 rounded-xl px-3 py-2 text-sm focus:ring-1 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs text-gray-400 mb-1">Телефон</label>
+                                <input type="text" x-model="sender.phone" placeholder="+77777777777" class="w-full bg-black/20 border border-white/10 rounded-xl px-3 py-2 text-sm focus:ring-1 focus:ring-blue-500">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs text-gray-400 mb-1">Город, Адрес</label>
+                                <input type="text" x-model="sender.cityAndAddress" placeholder="г. Астана, Пушкина 12" class="w-full bg-black/20 border border-white/10 rounded-xl px-3 py-2 text-sm focus:ring-1 focus:ring-blue-500">
+                            </div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs text-gray-400 mb-1">Индекс</label>
+                                <input type="text" x-model="sender.postcode" placeholder="000010" class="w-full bg-black/20 border border-white/10 rounded-xl px-3 py-2 text-sm focus:ring-1 focus:ring-blue-500">
+                            </div>
+                        </div>
+                        <div class="flex justify-end gap-2 mt-2">
+                            <span x-show="senderSavedMsg" class="text-xs text-green-400 mr-2 flex items-center" x-transition.opacity.duration.500ms><i class="fas fa-check-circle mr-1"></i> Сохранено</span>
+                            <button @click="saveSenderData" class="text-xs px-3 py-1.5 bg-white/5 hover:bg-white/10 rounded border border-white/10 transition-colors">
+                                Сохранить отправителя
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="h-px bg-white/10 w-full"></div>
+                    
+                    <!-- Receiver Data View -->
+                    <div class="space-y-4">
+                        <h4 class="font-medium text-emerald-400"><i class="fas fa-map-marker-alt mr-2"></i>Кому (Получатель)</h4>
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5 space-y-2 text-sm">
+                            <template x-if="printTarget">
+                                <div>
+                                    <p class="font-medium" x-text="printTarget.full_name || 'ФИО Не указано'"></p>
+                                    <p class="text-gray-300" x-text="printTarget.phone || 'Телефон не указан'"></p>
+                                    <p class="text-gray-300" x-text="formatCityAddress(printTarget.city, printTarget.address)"></p>
+                                    <p class="text-gray-300" x-text="printTarget.postcode || 'Индекс не указан'"></p>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Print Options & Preview Panel -->
+                <div class="w-full lg:w-72 space-y-6 flex flex-col">
+                    <div class="space-y-3">
+                        <h4 class="font-medium text-purple-400">Формат печати</h4>
+                        <label class="flex items-start space-x-3 cursor-pointer p-3 rounded-xl border transition-colors" :class="printMode === 'two_separate' ? 'bg-purple-500/10 border-purple-500/30' : 'bg-white/5 border-white/5 hover:border-white/20'">
+                            <input type="radio" x-model="printMode" value="two_separate" class="mt-1 text-purple-500 bg-white/5 border-white/20 focus:ring-purple-500 focus:ring-offset-gray-900">
+                            <div>
+                                <span class="block text-sm font-medium">Две отдельные (57×50)</span>
+                                <span class="block text-xs text-gray-400 mt-0.5">Печать двумя листами или наклейками От кого / Кому</span>
+                            </div>
+                        </label>
+                        <label class="flex items-start space-x-3 cursor-pointer p-3 rounded-xl border transition-colors" :class="printMode === 'one_long' ? 'bg-purple-500/10 border-purple-500/30' : 'bg-white/5 border-white/5 hover:border-white/20'">
+                            <input type="radio" x-model="printMode" value="one_long" class="mt-1 text-purple-500 bg-white/5 border-white/20 focus:ring-purple-500 focus:ring-offset-gray-900">
+                            <div>
+                                <span class="block text-sm font-medium">Одна длинная (48×60)</span>
+                                <span class="block text-xs text-gray-400 mt-0.5">Объединённая этикетка с двумя блоками подряд</span>
+                            </div>
+                        </label>
+                    </div>
+
+                    <div class="flex-1 hidden md:block border border-white/5 bg-black/40 rounded-xl p-4 flex flex-col items-center justify-center relative overflow-hidden">
+                         <div class="absolute inset-x-0 top-0 bg-gradient-to-b from-white/5 to-transparent h-10 flex items-center justify-center text-xs text-gray-500 font-medium">Превью макета</div>
+                         
+                         <!-- Preview Two separate -->
+                         <div x-show="printMode === 'two_separate'" class="flex gap-2 text-black text-[10px] leading-tight">
+                             <div class="bg-white w-[114px] h-[100px] border relative p-2 overflow-hidden shadow">
+                                 <strong class="block mb-1">От кого:</strong>
+                                 <p class="truncate" x-text="sender.fullName || '...'"></p>
+                                 <p class="truncate" x-text="sender.phone || '...'"></p>
+                                 <p class="break-words mt-1" x-text="sender.cityAndAddress || '...'"></p>
+                                 <p class="mt-1" x-text="sender.postcode || '...'"></p>
+                             </div>
+                             <div class="bg-white w-[114px] h-[100px] border relative p-2 overflow-hidden shadow">
+                                 <strong class="block mb-1">Кому:</strong>
+                                 <p class="truncate" x-text="printTarget ? printTarget.full_name : '...'"></p>
+                                 <p class="truncate" x-text="printTarget ? printTarget.phone : '...'"></p>
+                                 <p class="break-words mt-1" x-text="printTarget ? formatCityAddress(printTarget.city, printTarget.address) : '...'"></p>
+                                 <p class="mt-1" x-text="printTarget ? printTarget.postcode : '...'"></p>
+                             </div>
+                         </div>
+                         
+                         <!-- Preview One long -->
+                         <div x-show="printMode === 'one_long'" class="text-black text-[10px] leading-tight flex justify-center">
+                             <div class="bg-white w-[96px] h-[120px] border relative p-2 overflow-hidden shadow flex flex-col space-y-2">
+                                 <div>
+                                     <strong class="block">От кого:</strong>
+                                     <p class="truncate" x-text="sender.fullName || '...'"></p>
+                                     <p class="truncate" x-text="sender.phone || '...'"></p>
+                                     <p class="truncate text-[9px]" x-text="sender.cityAndAddress || '...'"></p>
+                                     <p x-text="sender.postcode || '...'"></p>
+                                 </div>
+                                 <div class="border-t border-dashed border-gray-400 pt-1">
+                                     <strong class="block">Кому:</strong>
+                                     <p class="truncate" x-text="printTarget ? printTarget.full_name : '...'"></p>
+                                     <p class="truncate" x-text="printTarget ? printTarget.phone : '...'"></p>
+                                     <p class="truncate text-[9px]" x-text="printTarget ? formatCityAddress(printTarget.city, printTarget.address) : '...'"></p>
+                                     <p x-text="printTarget ? printTarget.postcode : '...'"></p>
+                                 </div>
+                             </div>
+                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-6 border-t border-white/10 bg-white/5 flex justify-end space-x-3">
+                <button @click="showPrintModal = false" class="px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 transition-colors text-sm font-medium">Закрыть</button>
+                <button @click="executePrint()" class="btn-primary px-6 py-2.5 rounded-xl flex items-center text-sm font-medium shadow-lg shadow-purple-500/30 bg-gradient-to-r from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700">
+                    <i class="fas fa-print mr-2"></i>Печать
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('alpine:init', () => {
+    Alpine.data('addresses', () => ({
+        addresses: [],
+        loading: true,
+        searchName: '',
+        searchUsername: '',
+        selectedCity: '',
+        sortBy: 'username',
+        
+        selectedUserIds: [],
+        showExportModal: false,
+        exportFormat: 'with_at',
+        exportShippingTypes: {},
+        isExporting: false,
+        
+        showPrintModal: false,
+        printMode: 'two_separate', // 'two_separate' or 'one_long'
+        printTarget: null,
+        sender: {
+            fullName: '',
+            phone: '',
+            cityAndAddress: '',
+            postcode: ''
+        },
+        senderSavedMsg: false,
+        
+        get cities() {
+            const cities = [...new Set(this.addresses.map(a => a.city).filter(c => c))];
+            return cities.sort();
+        },
+        
+        get filteredAddresses() {
+            let filtered = this.addresses;
+            
+            // Фильтрация по имени
+            if (this.searchName) {
+                filtered = filtered.filter(a => 
+                    a.full_name && a.full_name.toLowerCase().includes(this.searchName.toLowerCase())
+                );
+            }
+            
+            // Фильтрация по username
+            if (this.searchUsername) {
+                filtered = filtered.filter(a => 
+                    a.username.toLowerCase().includes(this.searchUsername.toLowerCase())
+                );
+            }
+            
+            // Фильтрация по городу
+            if (this.selectedCity) {
+                filtered = filtered.filter(a => a.city === this.selectedCity);
+            }
+            
+            // Сортировка
+            filtered = filtered.sort((a, b) => {
+                const aVal = a[this.sortBy] || '';
+                const bVal = b[this.sortBy] || '';
+                
+                if (this.sortBy === 'updated_at') {
+                    return new Date(bVal) - new Date(aVal);
+                }
+                
+                return aVal.toString().localeCompare(bVal.toString(), 'ru');
+            });
+            
+            return filtered;
+        },
+        
+        toggleSelectAll(e) {
+            if (e.target.checked) {
+                // Select all currently filtered addresses
+                this.selectedUserIds = this.filteredAddresses.map(a => a.user_id.toString());
+            } else {
+                this.selectedUserIds = [];
+            }
+        },
+        
+        openExportModal() {
+            if (this.selectedUserIds.length === 0) return;
+            // Initialize exporting properties with default "Посылка"
+            this.selectedUserIds.forEach(id => {
+                if (!this.exportShippingTypes[id]) {
+                    this.exportShippingTypes[id] = 'Посылка';
+                }
+            });
+            this.showExportModal = true;
+        },
+
+        setAllShippingTypes(type) {
+            this.selectedUserIds.forEach(id => {
+                this.exportShippingTypes[id] = type;
+            });
+        },
+
+        getSelectedExportData() {
+            return this.addresses.filter(a => this.selectedUserIds.includes(a.user_id.toString()) || this.selectedUserIds.includes(a.user_id));
+        },
+        
+        async init() {
+            this.loadSenderData();
+            await this.loadAddresses();
+        },
+        
+        loadSenderData() {
+            try {
+                const saved = localStorage.getItem('addresses_sender_profile');
+                if (saved) {
+                    this.sender = JSON.parse(saved);
+                }
+            } catch (e) {
+                console.warn('Could not load sender data', e);
+            }
+        },
+        
+        saveSenderData() {
+            try {
+                localStorage.setItem('addresses_sender_profile', JSON.stringify(this.sender));
+                this.senderSavedMsg = true;
+                setTimeout(() => { this.senderSavedMsg = false; }, 2000);
+            } catch (e) {
+                this.showNotification('Ошибка сохранения в браузере', 'error');
+            }
+        },
+        
+        formatCityAddress(city, addressStr) {
+            let cleanCity = city || '';
+            if (cleanCity.toLowerCase().startsWith('г.')) {
+                cleanCity = cleanCity.substring(2).trim();
+            } else if (cleanCity.toLowerCase().startsWith('г ')) {
+                cleanCity = cleanCity.substring(2).trim();
+            }
+            
+            const street = addressStr || '';
+            if (cleanCity) {
+                return `г. ${cleanCity}, ${street}`;
+            }
+            return street;
+        },
+
+        openPrintModal(address) {
+            this.printTarget = address;
+            this.showPrintModal = true;
+        },
+
+        executePrint() {
+            // Save data automatically before printing just in case
+            this.saveSenderData();
+            
+            const targetCityAddr = this.formatCityAddress(this.printTarget.city, this.printTarget.address);
+            
+            let printWindow = window.open('', '_blank', 'width=800,height=600');
+            
+            let htmlContent = `
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <title>Печать этикеток</title>
+                <style>
+                    body {
+                        font-family: Arial, sans-serif;
+                        margin: 0;
+                        padding: 0;
+                        color: #000;
+                    }
+                    .label {
+                        box-sizing: border-box;
+                        overflow: hidden;
+                        padding: 2mm;
+                        font-size: 11px;
+                        line-height: 1.3;
+                    }
+                    .label strong { display: block; margin-bottom: 2mm; font-size: 12px; }
+                    .label p { margin: 0; }
+                    .two-labels { page-break-after: always; }
+                    
+                    @media print {
+                        @page { margin: 0; }
+                        body { margin: 0; }
+                        .no-print { display: none; }
+                    }
+                </style>
+            </head>
+            <body>`;
+
+            if (this.printMode === 'two_separate') {
+                htmlContent += `
+                <style>
+                    @media print { @page { size: 57mm 50mm; } }
+                    .label { width: 57mm; height: 50mm; page-break-after: always; }
+                </style>
+                <div class="label">
+                    <strong>От кого:</strong>
+                    <p>${this.sender.fullName || ''}</p>
+                    <p>${this.sender.phone || ''}</p>
+                    <p>${this.sender.cityAndAddress || ''}</p>
+                    <p>${this.sender.postcode || ''}</p>
+                </div>
+                <div class="label">
+                    <strong>Кому:</strong>
+                    <p>${this.printTarget.full_name || ''}</p>
+                    <p>${this.printTarget.phone || ''}</p>
+                    <p>${targetCityAddr}</p>
+                    <p>${this.printTarget.postcode || ''}</p>
+                </div>`;
+            } else {
+                htmlContent += `
+                <style>
+                    @media print { @page { size: 48mm 60mm; } }
+                    .label { width: 48mm; height: 60mm; padding-top: 1mm;}
+                    .divider { border-top: 1px dashed #666; margin: 2mm 0; }
+                </style>
+                <div class="label">
+                    <strong>От кого:</strong>
+                    <p>${this.sender.fullName || ''}</p>
+                    <p>${this.sender.phone || ''}</p>
+                    <p>${this.sender.cityAndAddress || ''}</p>
+                    <p>${this.sender.postcode || ''}</p>
+                    
+                    <div class="divider"></div>
+                    
+                    <strong>Кому:</strong>
+                    <p>${this.printTarget.full_name || ''}</p>
+                    <p>${this.printTarget.phone || ''}</p>
+                    <p>${targetCityAddr}</p>
+                    <p>${this.printTarget.postcode || ''}</p>
+                </div>`;
+            }
+
+            htmlContent += `
+            <script>
+                window.onload = function() { 
+                    setTimeout(function() { 
+                        window.print(); 
+                        window.close();
+                    }, 300); 
+                }
+            <\/script>
+            </body></html>`;
+
+            printWindow.document.open();
+            printWindow.document.write(htmlContent);
+            printWindow.document.close();
+        },
+        
+        async loadAddresses() {
+            this.loading = true;
+            try {
+                const response = await fetch('/admin/api/addresses');
+                if (!response.ok) throw new Error('Failed to fetch addresses');
+                
+                const data = await response.json();
+                this.addresses = data.addresses || [];
+            } catch (error) {
+                console.error('Error loading addresses:', error);
+                this.showNotification('Ошибка загрузки адресов', 'error');
+            } finally {
+                this.loading = false;
+            }
+        },
+        
+        async confirmExportXLSX() {
+            try {
+                this.isExporting = true;
+                
+                // Collect structured data
+                const exportData = {
+                    format: this.exportFormat, // 'with_at' or 'without_at'
+                    items: this.selectedUserIds.map(id => ({
+                        user_id: parseInt(id),
+                        shipping_type: this.exportShippingTypes[id] || 'Посылка'
+                    }))
+                };
+                
+                const response = await fetch('/admin/api/addresses/export/xlsx', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(exportData)
+                });
+                
+                if (!response.ok) {
+                    const errorData = await response.json();
+                    throw new Error(errorData.detail || 'Export failed');
+                }
+                
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = `addresses_export_${new Date().toISOString().slice(0, 10)}.xlsx`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                
+                this.showNotification('Файл успешно выгружен', 'success');
+                this.showExportModal = false;
+            } catch (error) {
+                console.error('Export error:', error);
+                this.showNotification(`Ошибка при выгрузке: ${error.message}`, 'error');
+            } finally {
+                this.isExporting = false;
+            }
+        },
+        
+        formatDate(dateString) {
+            if (!dateString) return 'Неизвестно';
+            try {
+                const date = new Date(dateString);
+                return date.toLocaleDateString('ru-RU', {
+                    day: 'numeric',
+                    month: 'short',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                });
+            } catch (e) {
+                return 'Неизвестно';
+            }
+        },
+        
+        showNotification(message, type = 'info') {
+            if (window.Alpine && Alpine.$data && Alpine.$data.pageUtils) {
+                Alpine.$data.pageUtils.showNotification(message, type);
+            } else {
+                alert(message);
+            }
+        }
+    }));
+});
+</script>
+{% endblock %}
