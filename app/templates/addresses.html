@@ -305,14 +305,15 @@
 
     <!-- Print Modal -->
     <div x-show="showPrintModal" 
-         class="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+         class="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
          x-transition:enter="transition ease-out duration-300"
          x-transition:enter-start="opacity-0"
          x-transition:enter-end="opacity-100"
          x-transition:leave="transition ease-in duration-200"
          x-transition:leave-start="opacity-100"
          x-transition:leave-end="opacity-0"
-         style="display: none;">
+         style="display: none;"
+         x-cloak>
         
         <div class="bg-gray-900 border border-white/10 rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
              @click.away="showPrintModal = false"
@@ -366,13 +367,13 @@
                     <!-- Receiver Data View -->
                     <div class="space-y-4">
                         <h4 class="font-medium text-emerald-400"><i class="fas fa-map-marker-alt mr-2"></i>Кому (Получатель)</h4>
-                        <div class="bg-black/20 p-4 rounded-xl border border-white/5 space-y-2 text-sm">
+                        <div class="bg-black/20 p-4 rounded-xl border border-white/5 space-y-2 text-sm h-[130px] flex flex-col justify-center">
                             <template x-if="printTarget">
                                 <div>
-                                    <p class="font-medium" x-text="printTarget.full_name || 'ФИО Не указано'"></p>
-                                    <p class="text-gray-300" x-text="printTarget.phone || 'Телефон не указан'"></p>
-                                    <p class="text-gray-300" x-text="formatCityAddress(printTarget.city, printTarget.address)"></p>
-                                    <p class="text-gray-300" x-text="printTarget.postcode || 'Индекс не указан'"></p>
+                                    <p class="font-medium text-white mb-1" x-text="printTarget.full_name || 'ФИО Не указано'"></p>
+                                    <p class="text-gray-400 text-xs mb-0.5" x-text="printTarget.phone || 'Телефон не указан'"></p>
+                                    <p class="text-gray-400 text-xs mb-0.5" x-text="formatCityAddress(printTarget.city, printTarget.address)"></p>
+                                    <p class="text-gray-500 text-xs" x-text="printTarget.postcode || 'Индекс не указан'"></p>
                                 </div>
                             </template>
                         </div>
@@ -382,60 +383,64 @@
                 <!-- Print Options & Preview Panel -->
                 <div class="w-full lg:w-72 space-y-6 flex flex-col">
                     <div class="space-y-3">
-                        <h4 class="font-medium text-purple-400">Формат печати</h4>
-                        <label class="flex items-start space-x-3 cursor-pointer p-3 rounded-xl border transition-colors" :class="printMode === 'two_separate' ? 'bg-purple-500/10 border-purple-500/30' : 'bg-white/5 border-white/5 hover:border-white/20'">
-                            <input type="radio" x-model="printMode" value="two_separate" class="mt-1 text-purple-500 bg-white/5 border-white/20 focus:ring-purple-500 focus:ring-offset-gray-900">
+                        <h4 class="font-medium text-purple-400"><i class="fas fa-print mr-2"></i>Формат печати</h4>
+                        <label class="flex items-start space-x-3 cursor-pointer p-4 rounded-xl border transition-all duration-200" 
+                               :class="printMode === 'two_separate' ? 'bg-purple-500/10 border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.15)] transform scale-[1.02]' : 'bg-white/5 border-white/5 hover:border-white/20 hover:bg-white/10'">
+                            <input type="radio" x-model="printMode" value="two_separate" class="mt-1 text-purple-500 bg-white/5 border-white/20 focus:ring-purple-500 focus:ring-offset-gray-900 transition-all">
                             <div>
-                                <span class="block text-sm font-medium">Две отдельные (57×50)</span>
-                                <span class="block text-xs text-gray-400 mt-0.5">Печать двумя листами или наклейками От кого / Кому</span>
+                                <span class="block text-sm font-medium" :class="printMode === 'two_separate' ? 'text-white' : 'text-gray-300'">Две отдельные (57×50)</span>
+                                <span class="block text-xs text-gray-500 mt-1">Печать двумя листами или наклейками От кого / Кому</span>
                             </div>
                         </label>
-                        <label class="flex items-start space-x-3 cursor-pointer p-3 rounded-xl border transition-colors" :class="printMode === 'one_long' ? 'bg-purple-500/10 border-purple-500/30' : 'bg-white/5 border-white/5 hover:border-white/20'">
-                            <input type="radio" x-model="printMode" value="one_long" class="mt-1 text-purple-500 bg-white/5 border-white/20 focus:ring-purple-500 focus:ring-offset-gray-900">
+                        <label class="flex items-start space-x-3 cursor-pointer p-4 rounded-xl border transition-all duration-200" 
+                               :class="printMode === 'one_long' ? 'bg-purple-500/10 border-purple-500/50 shadow-[0_0_15px_rgba(168,85,247,0.15)] transform scale-[1.02]' : 'bg-white/5 border-white/5 hover:border-white/20 hover:bg-white/10'">
+                            <input type="radio" x-model="printMode" value="one_long" class="mt-1 text-purple-500 bg-white/5 border-white/20 focus:ring-purple-500 focus:ring-offset-gray-900 transition-all">
                             <div>
-                                <span class="block text-sm font-medium">Одна длинная (48×60)</span>
-                                <span class="block text-xs text-gray-400 mt-0.5">Объединённая этикетка с двумя блоками подряд</span>
+                                <span class="block text-sm font-medium" :class="printMode === 'one_long' ? 'text-white' : 'text-gray-300'">Одна длинная (48×60)</span>
+                                <span class="block text-xs text-gray-500 mt-1">Объединённая этикетка с двумя блоками подряд</span>
                             </div>
                         </label>
                     </div>
 
-                    <div class="flex-1 hidden md:block border border-white/5 bg-black/40 rounded-xl p-4 flex flex-col items-center justify-center relative overflow-hidden">
-                         <div class="absolute inset-x-0 top-0 bg-gradient-to-b from-white/5 to-transparent h-10 flex items-center justify-center text-xs text-gray-500 font-medium">Превью макета</div>
+                    <div class="flex-1 hidden md:flex border border-white/5 bg-black/40 rounded-xl p-4 flex-col items-center justify-center relative overflow-hidden group">
+                         <div class="absolute inset-x-0 top-0 bg-gradient-to-b from-white/10 to-transparent p-3 flex items-center justify-center">
+                             <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider"><i class="fas fa-eye mr-2"></i>Превью макета</span>
+                         </div>
                          
                          <!-- Preview Two separate -->
-                         <div x-show="printMode === 'two_separate'" class="flex gap-2 text-black text-[10px] leading-tight">
-                             <div class="bg-white w-[114px] h-[100px] border relative p-2 overflow-hidden shadow">
-                                 <strong class="block mb-1">От кого:</strong>
-                                 <p class="truncate" x-text="sender.fullName || '...'"></p>
-                                 <p class="truncate" x-text="sender.phone || '...'"></p>
-                                 <p class="break-words mt-1" x-text="sender.cityAndAddress || '...'"></p>
-                                 <p class="mt-1" x-text="sender.postcode || '...'"></p>
+                         <div x-show="printMode === 'two_separate'" class="flex gap-3 text-black text-[9px] leading-tight mt-6 transition-all duration-300 transform group-hover:scale-105">
+                             <div class="bg-white w-[114px] h-[100px] border relative p-2 overflow-hidden shadow-lg rounded-sm flex flex-col justify-center">
+                                 <strong class="block mb-1 border-b border-gray-200 pb-1 text-[10px]">От кого:</strong>
+                                 <p class="truncate font-medium" x-text="sender.fullName || '...'"></p>
+                                 <p class="truncate text-gray-600" x-text="sender.phone || '...'"></p>
+                                 <p class="break-words mt-1 leading-[1.1] text-gray-700" x-text="sender.cityAndAddress || '...'"></p>
+                                 <p class="mt-1 font-medium" x-text="sender.postcode || '...'"></p>
                              </div>
-                             <div class="bg-white w-[114px] h-[100px] border relative p-2 overflow-hidden shadow">
-                                 <strong class="block mb-1">Кому:</strong>
-                                 <p class="truncate" x-text="printTarget ? printTarget.full_name : '...'"></p>
-                                 <p class="truncate" x-text="printTarget ? printTarget.phone : '...'"></p>
-                                 <p class="break-words mt-1" x-text="printTarget ? formatCityAddress(printTarget.city, printTarget.address) : '...'"></p>
-                                 <p class="mt-1" x-text="printTarget ? printTarget.postcode : '...'"></p>
+                             <div class="bg-white w-[114px] h-[100px] border relative p-2 overflow-hidden shadow-lg rounded-sm flex flex-col justify-center">
+                                 <strong class="block mb-1 border-b border-gray-200 pb-1 text-[10px]">Кому:</strong>
+                                 <p class="truncate font-medium" x-text="printTarget ? printTarget.full_name : '...'"></p>
+                                 <p class="truncate text-gray-600" x-text="printTarget ? printTarget.phone : '...'"></p>
+                                 <p class="break-words mt-1 leading-[1.1] text-gray-700" x-text="printTarget ? formatCityAddress(printTarget.city, printTarget.address) : '...'"></p>
+                                 <p class="mt-1 font-medium" x-text="printTarget ? printTarget.postcode : '...'"></p>
                              </div>
                          </div>
                          
                          <!-- Preview One long -->
-                         <div x-show="printMode === 'one_long'" class="text-black text-[10px] leading-tight flex justify-center">
-                             <div class="bg-white w-[96px] h-[120px] border relative p-2 overflow-hidden shadow flex flex-col space-y-2">
+                         <div x-show="printMode === 'one_long'" class="text-black text-[9px] leading-tight flex justify-center mt-6 transition-all duration-300 transform group-hover:scale-105">
+                             <div class="bg-white w-[96px] h-[120px] border relative p-2 overflow-hidden shadow-lg rounded-sm flex flex-col space-y-2 justify-between">
                                  <div>
-                                     <strong class="block">От кого:</strong>
-                                     <p class="truncate" x-text="sender.fullName || '...'"></p>
-                                     <p class="truncate" x-text="sender.phone || '...'"></p>
-                                     <p class="truncate text-[9px]" x-text="sender.cityAndAddress || '...'"></p>
-                                     <p x-text="sender.postcode || '...'"></p>
+                                     <strong class="block text-[10px]">От кого:</strong>
+                                     <p class="truncate font-medium mt-0.5" x-text="sender.fullName || '...'"></p>
+                                     <p class="truncate text-gray-600" x-text="sender.phone || '...'"></p>
+                                     <p class="truncate text-[8px] leading-none text-gray-700 mt-0.5" x-text="sender.cityAndAddress || '...'"></p>
+                                     <p class="font-medium mt-0.5" x-text="sender.postcode || '...'"></p>
                                  </div>
                                  <div class="border-t border-dashed border-gray-400 pt-1">
-                                     <strong class="block">Кому:</strong>
-                                     <p class="truncate" x-text="printTarget ? printTarget.full_name : '...'"></p>
-                                     <p class="truncate" x-text="printTarget ? printTarget.phone : '...'"></p>
-                                     <p class="truncate text-[9px]" x-text="printTarget ? formatCityAddress(printTarget.city, printTarget.address) : '...'"></p>
-                                     <p x-text="printTarget ? printTarget.postcode : '...'"></p>
+                                     <strong class="block text-[10px]">Кому:</strong>
+                                     <p class="truncate font-medium mt-0.5" x-text="printTarget ? printTarget.full_name : '...'"></p>
+                                     <p class="truncate text-gray-600" x-text="printTarget ? printTarget.phone : '...'"></p>
+                                     <p class="truncate text-[8px] leading-none text-gray-700 mt-0.5" x-text="printTarget ? formatCityAddress(printTarget.city, printTarget.address) : '...'"></p>
+                                     <p class="font-medium mt-0.5" x-text="printTarget ? printTarget.postcode : '...'"></p>
                                  </div>
                              </div>
                          </div>
